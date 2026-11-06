@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: volleyball_stats
+      POSTGRES_USER: volleyball
+      POSTGRES_PASSWORD: volleyball
+    ports:
+      - "5433:5432"
+    volumes:
+      - volleyball_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U volleyball -d volleyball_stats"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  volleyball_data:

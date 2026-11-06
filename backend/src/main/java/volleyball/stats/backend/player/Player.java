@@ -1,9 +1,11 @@
 package volleyball.stats.backend.player;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
 import java.time.LocalDate;
 
+@Getter
 @Entity
 @Table(name = "player")
 public class Player {
@@ -40,31 +42,21 @@ public class Player {
 
     protected Player() {}
 
-    public Long getId() {
-        return id;
-    }
+    public void updatePersonalDetails(
+            String name,
+            String surname,
+            LocalDate birthDate
+    ) {
+        if (name != null && !name.isBlank()) {
+            this.name = name.strip();
+        }
 
-    public String getName() {
-        return name;
-    }
+        if (surname != null && !surname.isBlank()) {
+            this.surname = surname.strip();
+        }
 
-    public String getSurname() {
-        return surname;
-    }
-
-    public PlayerGender getGender() {
-        return gender;
-    }
-
-    public LocalDate getBirthDate() {
-        return birthDate;
-    }
-
-    public String getNationality() {
-        return nationality;
-    }
-
-    public Integer getFivbId() {
-        return fivbId;
+        if (birthDate != null) {
+            this.birthDate = birthDate;
+        }
     }
 }

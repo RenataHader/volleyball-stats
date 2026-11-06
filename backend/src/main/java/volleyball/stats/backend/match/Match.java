@@ -1,9 +1,11 @@
 package volleyball.stats.backend.match;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
 import java.time.OffsetDateTime;
 
+@Getter
 @Entity
 @Table(name="match")
 public class Match {
@@ -51,47 +53,43 @@ public class Match {
 
     protected Match(){}
 
-    public Long getId() {
-        return id;
-    }
+    public void updateResult(
+            OffsetDateTime matchDate,
+            String city,
+            String venue,
+            Integer setsA,
+            Integer setsB,
+            String status
+    ) {
+        if (setsA != null && setsA < 0
+                || setsB != null && setsB < 0) {
+            throw new IllegalArgumentException(
+                    "Number of sets must not be negative"
+            );
+        }
 
-    public Long getTournamentId() {
-        return tournamentId;
-    }
+        if (matchDate != null) {
+            this.matchDate = matchDate;
+        }
 
-    public Long getTournamentTeam2Id() {
-        return tournamentTeam2Id;
-    }
+        if (city != null && !city.isBlank()) {
+            this.city = city.strip();
+        }
 
-    public Long getTournamentTeam1Id() {
-        return tournamentTeam1Id;
-    }
+        if (venue != null && !venue.isBlank()) {
+            this.venue = venue.strip();
+        }
 
-    public OffsetDateTime getMatchDate() {
-        return matchDate;
-    }
+        if (setsA != null) {
+            this.tournamentTeam1Sets = setsA;
+        }
 
-    public Integer getTournamentTeam1Sets() {
-        return tournamentTeam1Sets;
-    }
+        if (setsB != null) {
+            this.tournamentTeam2Sets = setsB;
+        }
 
-    public Integer getTournamentTeam2Sets() {
-        return tournamentTeam2Sets;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public Integer getFivbId() {
-        return fivbId;
-    }
-
-    public String getVenue() {
-        return venue;
-    }
-
-    public String getCity() {
-        return city;
+        if (status != null && !status.isBlank()) {
+            this.status = status.strip();
+        }
     }
 }

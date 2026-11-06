@@ -1,7 +1,9 @@
 package volleyball.stats.backend.tournamentroster;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
+@Getter
 @Entity
 @Table(name = "tournament_roster")
 public class TournamentRoster {
@@ -39,35 +41,9 @@ public class TournamentRoster {
 
     protected TournamentRoster(){}
 
-    public Long getId() {
-        return id;
-    }
-
-    public Long getTournamentTeamId() {
-        return tournamentTeamId;
-    }
-
-    public Long getPlayerId() {
-        return playerId;
-    }
-
-    public Integer getShirtNumber() {
-        return shirtNumber;
-    }
-
-    public String getPosition() {
-        return position;
-    }
-
-    public Integer getHeight() {
-        return height;
-    }
-
-    public Boolean getCaptain() {
-        return captain;
-    }
-
-    public Integer getFivbId() {
-        return fivbId;
+    public void updateShirtNumber(Integer shirtNumber) {
+        if (shirtNumber != null) {
+            this.shirtNumber = shirtNumber;
+        }
     }
 }

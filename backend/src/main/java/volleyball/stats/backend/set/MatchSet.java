@@ -1,7 +1,9 @@
 package volleyball.stats.backend.set;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
+@Getter
 @Entity
 @Table(name= "match_set")
 public class MatchSet {
@@ -25,23 +27,23 @@ public class MatchSet {
 
     protected MatchSet(){}
 
-    public Long getId() {
-        return id;
-    }
+    public void updatePoints(
+            Integer pointsA,
+            Integer pointsB
+    ) {
+        if (pointsA != null && pointsA < 0
+                || pointsB != null && pointsB < 0) {
+            throw new IllegalArgumentException(
+                    "Set points must not be negative"
+            );
+        }
 
-    public Long getMatchId() {
-        return matchId;
-    }
+        if (pointsA != null) {
+            this.tournamentTeam1Points = pointsA;
+        }
 
-    public Integer getSetNumber() {
-        return setNumber;
-    }
-
-    public Integer getTournamentTeam1Points() {
-        return tournamentTeam1Points;
-    }
-
-    public Integer getTournamentTeam2Points() {
-        return tournamentTeam2Points;
+        if (pointsB != null) {
+            this.tournamentTeam2Points = pointsB;
+        }
     }
 }

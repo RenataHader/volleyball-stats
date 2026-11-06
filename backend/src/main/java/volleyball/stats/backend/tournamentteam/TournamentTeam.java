@@ -1,7 +1,9 @@
 package volleyball.stats.backend.tournamentteam;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
+@Getter
 @Entity
 @Table(name = "tournament_team")
 public class TournamentTeam {
@@ -24,19 +26,4 @@ public class TournamentTeam {
 
     protected TournamentTeam(){}
 
-    public Long getId() {
-        return id;
-    }
-
-    public Long getTournamentId() {
-        return tournamentId;
-    }
-
-    public Long getTeamId() {
-        return teamId;
-    }
-
-    public Integer getFivbId() {
-        return fivbId;
-    }
 }

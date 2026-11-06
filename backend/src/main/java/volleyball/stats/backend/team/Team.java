@@ -1,7 +1,9 @@
 package volleyball.stats.backend.team;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
+@Getter
 @Entity
 @Table(name="team")
 public class Team {
@@ -32,23 +34,4 @@ public class Team {
 
     protected Team(){}
 
-    public Long getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public TeamGender getGender() {
-        return gender;
-    }
-
-    public String getCountryCode() {
-        return countryCode;
-    }
-
-    public String getConfederation() {
-        return confederation;
-    }
 }

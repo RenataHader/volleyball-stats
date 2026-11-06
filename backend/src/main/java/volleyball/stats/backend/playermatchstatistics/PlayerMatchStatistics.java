@@ -1,7 +1,9 @@
 package volleyball.stats.backend.playermatchstatistics;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
+@Getter
 @Entity
 @Table(name = "player_match_statistics")
 public class PlayerMatchStatistics {
@@ -83,83 +85,70 @@ public class PlayerMatchStatistics {
 
     protected PlayerMatchStatistics() {}
 
-    public Long getId() {
-        return id;
-    }
+    public void updateValues(PlayerMatchStatistics source) {
+        if (source == null) {
+            throw new IllegalArgumentException(
+                    "Statistics source must not be null"
+            );
+        }
 
-    public Long getMatchId() {
-        return matchId;
-    }
+        if (!java.util.Objects.equals(matchId, source.matchId)
+                || !java.util.Objects.equals(
+                tournamentTeamId, source.tournamentTeamId)
+                || !java.util.Objects.equals(
+                tournamentRosterId, source.tournamentRosterId)) {
+            throw new IllegalArgumentException(
+                    "Cannot change the owner of player statistics"
+            );
+        }
 
-    public Long getTournamentTeamId() {
-        return tournamentTeamId;
-    }
-
-    public Long getTournamentRosterId() {
-        return tournamentRosterId;
-    }
-
-    public Integer getPoints() {
-        return points;
-    }
-
-    public Integer getAttackAttempts() {
-        return attackAttempts;
-    }
-
-    public Integer getAttackPoints() {
-        return attackPoints;
-    }
-
-    public Integer getAttackErrors() {
-        return attackErrors;
-    }
-
-    public Integer getBlockAttempts() {
-        return blockAttempts;
-    }
-
-    public Integer getBlockPoints() {
-        return blockPoints;
-    }
-
-    public Integer getBlockErrors() {
-        return blockErrors;
-    }
-
-    public Integer getServeAttempts() {
-        return serveAttempts;
-    }
-
-    public Integer getAces() {
-        return aces;
-    }
-
-    public Integer getServeErrors() {
-        return serveErrors;
-    }
-
-    public Integer getReceptionAttempts() {
-        return receptionAttempts;
-    }
-
-    public Integer getReceptionExcellent() {
-        return receptionExcellent;
-    }
-
-    public Integer getReceptionErrors() {
-        return receptionErrors;
-    }
-
-    public Integer getDigAttempts() {
-        return digAttempts;
-    }
-
-    public Integer getDigExcellent() {
-        return digExcellent;
-    }
-
-    public Integer getDigErrors() {
-        return digErrors;
+        if (source.points != null) {
+            this.points = source.points;
+        }
+        if (source.attackAttempts != null) {
+            this.attackAttempts = source.attackAttempts;
+        }
+        if (source.attackPoints != null) {
+            this.attackPoints = source.attackPoints;
+        }
+        if (source.attackErrors != null) {
+            this.attackErrors = source.attackErrors;
+        }
+        if (source.blockAttempts != null) {
+            this.blockAttempts = source.blockAttempts;
+        }
+        if (source.blockPoints != null) {
+            this.blockPoints = source.blockPoints;
+        }
+        if (source.blockErrors != null) {
+            this.blockErrors = source.blockErrors;
+        }
+        if (source.serveAttempts != null) {
+            this.serveAttempts = source.serveAttempts;
+        }
+        if (source.aces != null) {
+            this.aces = source.aces;
+        }
+        if (source.serveErrors != null) {
+            this.serveErrors = source.serveErrors;
+        }
+        if (source.receptionAttempts != null) {
+            this.receptionAttempts = source.receptionAttempts;
+        }
+        if (source.receptionExcellent != null) {
+            this.receptionExcellent = source.receptionExcellent;
+        }
+        if (source.receptionErrors != null) {
+            this.receptionErrors = source.receptionErrors;
+        }
+        if (source.digAttempts != null) {
+            this.digAttempts = source.digAttempts;
+        }
+        if (source.digExcellent != null) {
+            this.digExcellent = source.digExcellent;
+        }
+        if (source.digErrors != null) {
+            this.digErrors = source.digErrors;
+        }
     }
 }

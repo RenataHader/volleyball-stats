@@ -9,8 +9,12 @@ import org.springframework.stereotype.Service;
 public class ImportRunService {
     private final ImportRunRepository repo;
 
-    public ImportRun start(String season) {
-        return repo.save(ImportRun.start(season));
+    public ImportRun start(Long tournamentId) {
+        return repo.save(ImportRun.start(tournamentId));
+    }
+
+    public boolean isTournamentDone(Long tournamentId) {
+        return repo.existsByTournamentIdAndStatus(tournamentId, ImportStatus.SUCCESS);
     }
 
     public void success(ImportRun r, int c, int u, String n){
@@ -18,18 +22,21 @@ public class ImportRunService {
         repo.save(r);
     }
 
-    public void fail(ImportRun r, String message){
-        r.fail(message);
-        repo.save(r);
-    }
-
-    public boolean isSeasonDone(String season) {
-        return repo.existsBySeasonAndStatus(season, ImportStatus.SUCCESS);
+    public void fail(ImportRun run, int created, int updated, int failed, String message) {
+        run.fail(created, updated, failed, message);
+        repo.save(run);
     }
 
     /** Po awarii aplikacji zostają wpisy RUNNING – oznacz je jako nieudane. */
     @Transactional
     public void failStaleRuns() {
-        repo.findByStatus(ImportStatus.RUNNING).forEach(r -> r.fail("Interrupted"));
+        repo.findByStatus(ImportStatus.RUNNING).forEach(run ->
+                run.fail(
+                        run.getRecordsCreated(),
+                        run.getRecordsUpdated(),
+                        run.getRecordsFailed(),
+                        "Interrupted"
+                )
+        );
     }
 }

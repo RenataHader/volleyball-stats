@@ -16,7 +16,6 @@ public class TournamentRoster {
     private Integer shirtNumber;
     private String position;
     private Integer height;
-    private Boolean captain;
     @Column(name = "fivb_id", nullable = false, unique = true)
     private Integer fivbId;
 
@@ -25,7 +24,6 @@ public class TournamentRoster {
                             Integer shirtNumber,
                             String position,
                             Integer height,
-                            Boolean captain,
                             Integer fivbId) {
         if (fivbId == null || fivbId <= 0) {
             throw new IllegalArgumentException("fivbId must be positive");
@@ -35,7 +33,6 @@ public class TournamentRoster {
         this.shirtNumber = shirtNumber;
         this.position = position;
         this.height = height;
-        this.captain = captain;
         this.fivbId = fivbId;
     }
 

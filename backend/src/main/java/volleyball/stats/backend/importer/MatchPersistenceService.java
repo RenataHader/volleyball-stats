@@ -58,9 +58,7 @@ public class MatchPersistenceService {
          * aby równocześnie nie tworzyć tych samych drużyn i zawodników.
          * Blokada zwalnia się przy zakończeniu transakcji.
          */
-        entityManager.createNativeQuery(
-                "select 1 from pg_advisory_xact_lock(741021, 1)"
-        ).getSingleResult();
+        entityManager.createNativeQuery("select 1 from pg_advisory_xact_lock(741021, 1)").getSingleResult();
 
         // 1. Turniej zapisany wcześniej z katalogu sezonu
 
@@ -75,6 +73,7 @@ public class MatchPersistenceService {
 
         // Klucz: numer drużyny turniejowej w VIS.
         var participants = new HashMap<Integer, TournamentTeam>();
+        var captainsByPlayerNo = new HashMap<Integer, Boolean>();
 
         int playersCreated = 0;
         int registrationsCreated = 0;
@@ -99,20 +98,14 @@ public class MatchPersistenceService {
 
             if (participation == null) {
                 participation = tournamentTeams.save(
-                        new TournamentTeam(
-                                tournament.getId(),
-                                team.getId(),
-                                sourceTeam.no())
-                );
+                        new TournamentTeam(tournament.getId(), team.getId(), sourceTeam.no()));
             } else if (
                     !participation.getTournamentId()
                             .equals(tournament.getId())
                             || !participation.getTeamId()
                             .equals(team.getId())
             ) {
-                throw new VisApiException(
-                        "Tournament team conflicts with existing data"
-                );
+                throw new VisApiException("Tournament team conflicts with existing data");
             }
 
             participants.put(sourceTeam.no(), participation);
@@ -121,6 +114,10 @@ public class MatchPersistenceService {
                     participation.getId(),
                     playerGender,
                     sourceTeam);
+
+            for (var sourcePlayer : sourceTeam.players()) {
+                captainsByPlayerNo.put(sourcePlayer.no(), sourcePlayer.isCaptain());
+            }
 
             playersCreated += rosterResult.playersCreated();
             registrationsCreated += rosterResult.registrationsCreated();
@@ -227,7 +224,8 @@ public class MatchPersistenceService {
                     matchId,
                     participation.getId(),
                     roster.getId(),
-                    source
+                    source,
+                    captainsByPlayerNo.get(source.noPlayer())
             );
 
             var existing = playerStatistics
@@ -289,7 +287,8 @@ public class MatchPersistenceService {
             Long matchId,
             Long tournamentTeamId,
             Long tournamentRosterId,
-            VisLiveDto.StatisticsDto source
+            VisLiveDto.StatisticsDto source,
+            Boolean captain
     ) {
         return new PlayerMatchStatistics(
                 matchId,
@@ -310,7 +309,8 @@ public class MatchPersistenceService {
                 source.receptionFault(),
                 source.digTotalAttempts(),
                 source.digExcellent(),
-                source.digFault()
+                source.digFault(),
+                captain
         );
     }
 

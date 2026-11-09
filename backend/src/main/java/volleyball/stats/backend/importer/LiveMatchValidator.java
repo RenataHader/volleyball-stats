@@ -31,25 +31,21 @@ public class LiveMatchValidator {
         var tournament = live.tournament();
         var details = tournament.volleyballTournament();
 
-        require(
-                tournament.no() != null && tournament.no() > 0,
+        require(tournament.no() != null && tournament.no() > 0,
                 "Invalid tournament identifier"
         );
 
-        require(
-                details != null
+        require(details != null
                         && tournament.no().equals(details.no()),
                 "Missing or mismatched tournament details"
         );
 
-        require(
-                Integer.valueOf(0).equals(details.gender())
+        require(Integer.valueOf(0).equals(details.gender())
                         || Integer.valueOf(1).equals(details.gender()),
                 "Only men's and women's tournaments are supported"
         );
 
-        require(
-                details.startDate() == null
+        require(details.startDate() == null
                         || details.endDate() == null
                         || !details.endDate().isBefore(details.startDate()),
                 "Invalid tournament dates"
@@ -131,8 +127,7 @@ public class LiveMatchValidator {
             }
         }
 
-        require(
-                match.playerStatistics() != null
+        require(match.playerStatistics() != null
                         && match.teamStatistics() != null,
                 "Missing statistics section"
         );
@@ -149,23 +144,20 @@ public class LiveMatchValidator {
                     statistics.noPlayer()
             );
 
-            require(
-                    rosterKeys.contains(key)
+            require(rosterKeys.contains(key)
                             && playerStatisticsKeys.add(key),
                     "Duplicate or unmatched player statistics"
             );
         }
 
-        require(
-                playerStatisticsKeys.equals(rosterKeys),
+        require(playerStatisticsKeys.equals(rosterKeys),
                 "Statistics do not cover the entire match roster"
         );
 
         var statisticsTeamIds = new HashSet<Integer>();
 
         for (var statistics : match.teamStatistics()) {
-            require(
-                    statistics != null
+            require(statistics != null
                             && teamIds.contains(statistics.noTeam())
                             && statisticsTeamIds.add(statistics.noTeam()),
                     "Duplicate or unmatched team statistics"
@@ -174,15 +166,13 @@ public class LiveMatchValidator {
             validateCounters(statistics);
         }
 
-        require(
-                statisticsTeamIds.equals(teamIds),
+        require(statisticsTeamIds.equals(teamIds),
                 "Expected statistics for both teams"
         );
     }
 
     private void validateSets(VisLiveDto live) {
-        require(
-                live.sets() != null
+        require(live.sets() != null
                         && live.sets().size() >= 3
                         && live.sets().size() <= 5,
                 "Expected three to five sets"
@@ -191,8 +181,7 @@ public class LiveMatchValidator {
         var setsByNumber = new HashMap<Integer, VisLiveDto.SetDto>();
 
         for (var set : live.sets()) {
-            require(
-                    set != null
+            require(set != null
                             && set.no() != null
                             && setsByNumber.putIfAbsent(
                             set.no(), set) == null,
@@ -210,13 +199,11 @@ public class LiveMatchValidator {
 
             require(set != null, "Missing consecutive set number");
 
-            require(
-                    winsA < 3 && winsB < 3,
+            require(winsA < 3 && winsB < 3,
                     "Set follows an already decided match"
             );
 
-            require(
-                    set.pointsTeamA() != null
+            require(set.pointsTeamA() != null
                             && set.pointsTeamB() != null
                             && set.pointsTeamA() >= 0
                             && set.pointsTeamB() >= 0,
@@ -229,8 +216,7 @@ public class LiveMatchValidator {
                     set.pointsTeamA(), set.pointsTeamB());
             int target = number == 5 ? 15 : 25;
 
-            require(
-                    high >= target
+            require(high >= target
                             && high - low >= 2
                             && (high == target || high - low == 2),
                     "Invalid completed set score"
@@ -248,8 +234,7 @@ public class LiveMatchValidator {
 
         var match = live.match();
 
-        require(
-                (winsA == 3 || winsB == 3)
+        require((winsA == 3 || winsB == 3)
                         && Integer.valueOf(winsA)
                         .equals(match.matchPointsA())
                         && Integer.valueOf(winsB)
@@ -263,8 +248,7 @@ public class LiveMatchValidator {
                             ? pointsA
                             : pointsB;
 
-            require(
-                    statistics.teamTotalPoints() != null
+            require(statistics.teamTotalPoints() != null
                             && statistics.teamTotalPoints().longValue()
                             == expectedPoints,
                     "Team points do not match set points"
@@ -272,8 +256,7 @@ public class LiveMatchValidator {
 
             if (statistics.totalPoints() != null
                     && statistics.opponentErrors() != null) {
-                require(
-                        (long) statistics.totalPoints()
+                require((long) statistics.totalPoints()
                                 + statistics.opponentErrors()
                                 == expectedPoints,
                         "Scored points plus opponent errors "
@@ -306,8 +289,7 @@ public class LiveMatchValidator {
         };
 
         for (Integer value : counters) {
-            require(
-                    value == null || value >= 0,
+            require(value == null || value >= 0,
                     "Statistics counter must not be negative"
             );
         }

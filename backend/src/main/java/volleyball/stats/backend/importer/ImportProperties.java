@@ -9,14 +9,18 @@ import java.util.regex.Pattern;
 
 @ConfigurationProperties(prefix = "app.import")
 public record ImportProperties(
-        @DefaultValue("2026") int newestSeason,
-        @DefaultValue("2000") int oldestSeason,
+        Integer newestSeason,
+        Integer oldestSeason,
         List<String> tournamentCodePatterns,
         Set<Integer> excludedTournamentIds,
         @DefaultValue("500") long requestDelayMs
 ) {
 
     public ImportProperties {
+        if (newestSeason == null || oldestSeason == null) {
+            throw new IllegalArgumentException("Specify app.import.newest-season and app.import.oldest-season");
+        }
+
         if (oldestSeason > newestSeason)
             throw new IllegalArgumentException("oldest-season must not be after newest-season");
 

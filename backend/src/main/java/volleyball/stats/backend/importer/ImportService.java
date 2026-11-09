@@ -11,7 +11,9 @@ import volleyball.stats.backend.tournament.TournamentRepository;
 import volleyball.stats.backend.vis.VisApiException;
 import volleyball.stats.backend.vis.VisClient;
 import volleyball.stats.backend.vis.dto.VisTournamentDto;
+import volleyball.stats.backend.tournament.Tournament;
 
+import java.util.List;
 import java.util.HashSet;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -19,8 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Service
 public class ImportService {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(ImportService.class);
+    private static final Logger log = LoggerFactory.getLogger(ImportService.class);
 
     private final VisClient client;
     private final ImportPolicy policy;
@@ -82,11 +83,7 @@ public class ImportService {
                 String season = String.valueOf(year);
                 boolean newest = year == props.newestSeason();
 
-                if (!newest && runs.isSeasonDone(season)) {
-                    continue;
-                }
-
-                importSeason(season);
+                importSeason(season, newest);
             }
         } catch (RuntimeException exception) {
             log.error("Import stopped unexpectedly", exception);
@@ -95,93 +92,112 @@ public class ImportService {
         }
     }
 
-    private void importSeason(String season) {
-        var run = runs.start(season);
+    private void importSeason(String season, boolean newest) {
+        List<VisTournamentDto> catalog;
+
+        try {
+            catalog = client.getTournaments(season);
+        } catch (RuntimeException exception) {
+            log.error("Could not fetch tournament catalog for season {}", season, exception);
+            return;
+        }
+
+        var tournamentIds = new HashSet<Integer>();
+
+        for (var source : catalog) {
+            if (Thread.currentThread().isInterrupted()) {
+                return;
+            }
+
+            if (!policy.isSelected(source, season)
+                    || !tournamentIds.add(source.no())) {
+                continue;
+            }
+
+            try {
+                var existing = tournaments.findByFivbId(source.no());
+
+                if (!newest && existing.isPresent()
+                        && runs.isTournamentDone(existing.get().getId())) {
+                    log.info("Skipping completed tournament {} in season {}", source.no(), season);
+                    continue;
+                }
+
+                Tournament saved = saveTournament(source, existing.orElse(null));
+                importTournament(saved.getId(), source.no());
+            } catch (RuntimeException exception) {
+                log.error(
+                        "Could not process tournament {} in season {}",
+                        source.no(),
+                        season,
+                        exception
+                );
+            }
+        }
+    }
+
+    private void importTournament(Long tournamentId, int tournamentNo) {
+        var run = runs.start(tournamentId);
 
         int created = 0;
         int updated = 0;
         int failed = 0;
 
         try {
-            var selected = client.getTournaments(season)
-                    .stream()
-                    .filter(t -> policy.isSelected(t, season))
-                    .toList();
-
-            var tournamentIds = new HashSet<Integer>();
+            pause();
+            var sourceMatches = client.getMatches(tournamentNo);
             var matchIds = new HashSet<Integer>();
 
-            for (var tournament : selected) {
-                if (!tournamentIds.add(tournament.no())) {
+            for (var match : sourceMatches) {
+                if (!policy.isFinished(match.status())) {
                     continue;
                 }
 
-                saveTournament(tournament);
+                if (match.no() == null
+                        || match.no() <= 0
+                        || !Integer.valueOf(tournamentNo).equals(match.noTournament())) {
+                    failed++;
+                    log.warn(
+                            "Invalid match list item: tournament={}, match={}",
+                            tournamentNo,
+                            match.no()
+                    );
+                    continue;
+                }
+
+                if (!matchIds.add(match.no())) {
+                    continue;
+                }
+
                 pause();
 
-                var sourceMatches = client.getMatches(
-                        tournament.no()
-                );
+                try {
+                    var live = client.getLive(match.no());
 
-                for (var match : sourceMatches) {
-                    if (!policy.isFinished(match.status())) {
-                        continue;
+                    if (live.tournament() == null
+                            || !Integer.valueOf(tournamentNo).equals(live.tournament().no())) {
+                        throw new VisApiException("Match belongs to a different tournament");
                     }
 
-                    if (match.no() == null
-                            || match.no() <= 0
-                            || !tournament.no().equals(
-                            match.noTournament())) {
-                        failed++;
+                    var result = matchPersistence.save(live);
 
-                        log.warn(
-                                "Invalid match list item: tournament={}, match={}",
-                                tournament.no(),
-                                match.no()
-                        );
-
-                        continue;
+                    if (result.matchCreated()) {
+                        created++;
+                    } else {
+                        updated++;
+                    }
+                } catch (RuntimeException exception) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw exception;
                     }
 
-                    if (!matchIds.add(match.no())) {
-                        continue;
-                    }
-
-                    pause();
-
-                    try {
-                        var live = client.getLive(match.no());
-
-                        if (live.tournament() == null
-                                || !tournament.no().equals(
-                                live.tournament().no())) {
-                            throw new VisApiException(
-                                    "Match belongs to a different tournament"
-                            );
-                        }
-
-                        var result = matchPersistence.save(live);
-
-                        if (result.matchCreated()) {
-                            created++;
-                        } else {
-                            updated++;
-                        }
-                    } catch (RuntimeException exception) {
-                        if (Thread.currentThread().isInterrupted()) {
-                            throw exception;
-                        }
-
-                        failed++;
-
-                        log.warn(
-                                "Season {} tournament {} match {} failed",
-                                season,
-                                tournament.no(),
-                                match.no(),
-                                exception
-                        );
-                    }
+                    failed++;
+                    log.warn(
+                            "Tournament {} match {} failed",
+                            tournamentNo,
+                            match.no(),
+                            exception
+                    );
                 }
             }
 
@@ -190,35 +206,33 @@ public class ImportService {
             } else {
                 runs.fail(
                         run,
-                        "Incomplete season: created=" + created
-                                + ", updated=" + updated
-                                + ", failed=" + failed
+                        created,
+                        updated,
+                        failed,
+                        "Incomplete tournament: failed matches=" + failed
                 );
             }
 
             log.info(
-                    "Season {} processed: created={}, updated={}, failed={}",
-                    season,
+                    "Tournament {} processed: created={}, updated={}, failed={}",
+                    tournamentNo,
                     created,
                     updated,
                     failed
             );
         } catch (RuntimeException exception) {
-            log.error("Season {} failed", season, exception);
-            runs.fail(run, exception.getMessage());
+            log.error("Tournament {} import failed", tournamentNo, exception);
+            runs.fail(run, created, updated, failed, exception.getMessage());
         }
     }
 
-    private void saveTournament(VisTournamentDto dto) {
-        var existing = tournaments.findByFivbId(dto.no());
-
-        if (existing.isPresent()) {
-            var tournament = existing.get();
-            tournamentMapper.updateFromVis(tournament, dto);
-            tournaments.save(tournament);
-        } else {
-            tournaments.save(tournamentMapper.fromVis(dto));
+    private Tournament saveTournament(VisTournamentDto source, Tournament existing) {
+        if (existing == null) {
+            return tournaments.save(tournamentMapper.fromVis(source));
         }
+
+        tournamentMapper.updateFromVis(existing, source);
+        return tournaments.save(existing);
     }
 
     private void pause() {
@@ -227,10 +241,7 @@ public class ImportService {
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
 
-            throw new IllegalStateException(
-                    "Import interrupted; committed matches remain saved",
-                    exception
-            );
+            throw new IllegalStateException("Import interrupted; committed matches remain saved", exception);
         }
     }
 }

@@ -30,6 +30,7 @@ public class PlayerMatchStatistics {
     private Integer digAttempts;
     private Integer digExcellent;
     private Integer digErrors;
+    private Boolean captain;
 
     public PlayerMatchStatistics(
             Long matchId,
@@ -50,7 +51,8 @@ public class PlayerMatchStatistics {
             Integer receptionErrors,
             Integer digAttempts,
             Integer digExcellent,
-            Integer digErrors
+            Integer digErrors,
+            Boolean captain
     ) {
         if (matchId == null || matchId <= 0) {
             throw new IllegalArgumentException("matchId must be positive");
@@ -81,6 +83,7 @@ public class PlayerMatchStatistics {
         this.digAttempts = digAttempts;
         this.digExcellent = digExcellent;
         this.digErrors = digErrors;
+        this.captain = captain;
     }
 
     protected PlayerMatchStatistics() {}
@@ -97,10 +100,10 @@ public class PlayerMatchStatistics {
                 tournamentTeamId, source.tournamentTeamId)
                 || !java.util.Objects.equals(
                 tournamentRosterId, source.tournamentRosterId)) {
-            throw new IllegalArgumentException(
-                    "Cannot change the owner of player statistics"
-            );
+            throw new IllegalArgumentException("Cannot change the owner of player statistics");
         }
+
+        this.captain = source.captain;
 
         if (source.points != null) {
             this.points = source.points;

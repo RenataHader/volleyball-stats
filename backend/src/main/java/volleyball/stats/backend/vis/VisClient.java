@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import volleyball.stats.backend.vis.dto.*;
 import java.util.List;
+import java.util.Objects;
 
 @Component
 public class VisClient {
@@ -23,150 +24,105 @@ public class VisClient {
     }
 
     public List<VisTournamentDto> getTournaments(String season) {
-        return execute(requests.tournamentList(season),
-                new ParameterizedTypeReference<VisResponses<List<VisTournamentDto>>>() {});
+        return fetchList(
+                requests.tournamentList(season),
+                new ParameterizedTypeReference<VisResponses<List<VisTournamentDto>>>() {}
+        );
     }
 
     public List<VisMatchDto> getMatches(int tournamentNo) {
-        return execute(requests.matchList(tournamentNo),
-                new ParameterizedTypeReference<VisResponses<List<VisMatchDto>>>() {});
+        return fetchList(
+                requests.matchList(tournamentNo),
+                new ParameterizedTypeReference<VisResponses<List<VisMatchDto>>>() {}
+        );
     }
 
     public VisLiveDto getLive(int matchNo) {
-        var form = new LinkedMultiValueMap<String, String>();
+        String xml = requests.live(matchNo, properties.liveOptions());
 
-        form.add(
-                "Request",
-                requests.live(matchNo, properties.liveOptions())
-        );
+        var response = post(xml, new ParameterizedTypeReference<VisLiveResponse>() {});
 
-        try {
-            var response = http.post()
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .accept(MediaType.APPLICATION_JSON)
-                    .body(form)
-                    .retrieve()
-                    .body(VisLiveResponse.class);
+        var item = requireSingleResponse(response == null ? null : response.responses());
 
-            if (response == null
-                    || response.responses() == null
-                    || response.responses().size() != 1) {
-                throw new VisApiException(
-                        "Expected exactly one VIS live response"
-                );
-            }
+        var live = item.volleyLive();
 
-            var item = response.responses().getFirst();
-
-            if (item == null
-                    || item.volleyLive() == null
-                    || item.volleyLive().match() == null) {
-                throw new VisApiException(
-                        "VIS response does not contain match details"
-                );
-            }
-
-            var live = item.volleyLive();
-
-            if (!Integer.valueOf(matchNo).equals(live.match().no())) {
-                throw new VisApiException(
-                        "VIS returned a different match than requested"
-                );
-            }
-
-            return live;
-
-        } catch (RestClientResponseException exception) {
-            throw new VisApiException(
-                    "FIVB returned HTTP "
-                            + exception.getStatusCode().value(),
-                    exception
-            );
-
-        } catch (RestClientException exception) {
-            throw new VisApiException(
-                    "Cannot read FIVB live JSON response or connect to FIVB",
-                    exception
-            );
+        if (live == null || live.match() == null) {
+            throw new VisApiException("VIS response does not contain match details");
         }
+
+        if (!Integer.valueOf(matchNo).equals(live.match().no())) {
+            throw new VisApiException("VIS returned a different match than requested");
+        }
+
+        return live;
+
     }
 
-    private <T> T execute(
+    private <T> List<T> fetchList(
             String xml,
-            ParameterizedTypeReference<VisResponses<T>> type
+            ParameterizedTypeReference<VisResponses<List<T>>> responseType
     ) {
+        var envelope = post(xml, responseType);
+
+        var response = requireSingleResponse(envelope == null ? null : envelope.responses());
+
+        if (response.error() != null
+                || (response.errors() != null && !response.errors().isEmpty())) {
+            throw new VisApiException("VIS rejected the request");
+        }
+
+        List<T> items = response.data();
+
+        if (items == null) {
+            throw new VisApiException("VIS response has no data field");
+        }
+
+        if (items.stream().anyMatch(Objects::isNull)) {
+            throw new VisApiException("VIS returned a list containing null items");
+        }
+
+        if (response.nbItems() != null && response.nbItems() != items.size()) {
+            throw new VisApiException("VIS list size differs from nbItems");
+        }
+
+        if (response.totalNbItems() != null
+                && response.totalNbItems() != items.size()) {
+            throw new VisApiException("VIS returned an incomplete list");
+        }
+
+        return items;
+    }
+
+    private <T> T requireSingleResponse(List<T> responses) {
+        if (responses == null || responses.size() != 1) {
+            throw new VisApiException("Expected exactly one VIS response");
+        }
+
+        T item = responses.getFirst();
+
+        if (item == null) {
+            throw new VisApiException("VIS returned an empty response item");
+        }
+
+        return item;
+    }
+
+    private <T> T post(String xml, ParameterizedTypeReference<T> responseType) {
         var form = new LinkedMultiValueMap<String, String>();
         form.add("Request", xml);
 
         try {
-            var envelope = http.post()
+            return http.post()
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .accept(MediaType.APPLICATION_JSON)
                     .body(form)
                     .retrieve()
-                    .body(type);
-
-            if (envelope == null
-                    || envelope.responses() == null
-                    || envelope.responses().size() != 1) {
-                throw new VisApiException(
-                        "Expected exactly one VIS response"
-                );
-            }
-
-            var response = envelope.responses().getFirst();
-
-            if (response == null) {
-                throw new VisApiException(
-                        "VIS returned an empty response item"
-                );
-            }
-
-            if (response.error() != null
-                    || response.errors() != null
-                    && !response.errors().isEmpty()) {
-                throw new VisApiException(
-                        "VIS rejected the request"
-                );
-            }
-
-            if (response.data() == null) {
-                throw new VisApiException(
-                        "VIS response has no data field"
-                );
-            }
-
-            if (response.data() instanceof List<?> items) {
-                if (items.stream().anyMatch(java.util.Objects::isNull)) {
-                    throw new VisApiException(
-                            "VIS returned a list containing null items"
-                    );
-                }
-
-                if (response.nbItems() != null
-                        && response.nbItems() != items.size()) {
-                    throw new VisApiException(
-                            "VIS list size differs from nbItems"
-                    );
-                }
-
-                if (response.totalNbItems() != null
-                        && response.totalNbItems() != items.size()) {
-                    throw new VisApiException(
-                            "VIS returned an incomplete list"
-                    );
-                }
-            }
-
-            return response.data();
-
+                    .body(responseType);
         } catch (RestClientResponseException exception) {
             throw new VisApiException(
-                    "FIVB returned HTTP "
-                            + exception.getStatusCode().value(),
+                    "FIVB returned HTTP " + exception.getStatusCode().value(),
                     exception
             );
-
         } catch (RestClientException exception) {
             throw new VisApiException(
                     "Cannot read FIVB JSON response or connect to FIVB",
@@ -174,4 +130,5 @@ public class VisClient {
             );
         }
     }
+
 }

@@ -29,20 +29,15 @@ public class RosterImportService {
         for (var sourcePlayer : sourceTeam.players()) {
             var details = sourcePlayer.volleyballPlayer();
 
-            var existingPlayer = players.findByFivbId(
-                    details.noPlayer()
-            );
+            var existingPlayer = players.findByFivbId(details.noPlayer());
 
             Player player;
 
             if (existingPlayer.isPresent()) {
                 player = existingPlayer.get();
 
-                if (player.getGender() != null
-                        && player.getGender() != gender) {
-                    throw new VisApiException(
-                            "Existing player has a different gender"
-                    );
+                if (player.getGender() != null && player.getGender() != gender) {
+                    throw new VisApiException("Existing player has a different gender");
                 }
 
                 player.updatePersonalDetails(
@@ -63,9 +58,7 @@ public class RosterImportService {
                 playersCreated++;
             }
 
-            var existingRoster = rosters.findByFivbId(
-                    details.no()
-            );
+            var existingRoster = rosters.findByFivbId(details.no());
 
             if (existingRoster.isPresent()) {
                 var roster = existingRoster.get();
@@ -74,9 +67,7 @@ public class RosterImportService {
                         roster.getTournamentTeamId())
                         || !player.getId().equals(
                         roster.getPlayerId())) {
-                    throw new VisApiException(
-                            "Registration belongs to another player or team"
-                    );
+                    throw new VisApiException("Registration belongs to another player or team");
                 }
 
                 roster.updateShirtNumber(sourcePlayer.noShirt());
@@ -87,10 +78,7 @@ public class RosterImportService {
                     tournamentTeamId,
                     player.getId()
             ).isPresent()) {
-                throw new VisApiException(
-                        "Player already has a different registration "
-                                + "for this tournament team"
-                );
+                throw new VisApiException("Player already has a different registration for this tournament team");
             }
 
             rosters.save(new TournamentRoster(
@@ -101,7 +89,6 @@ public class RosterImportService {
                             ? null
                             : details.position().toString(),
                     heightInCentimetres(details.height()),
-                    null,
                     details.no()
             ));
 

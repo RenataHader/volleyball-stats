@@ -8,10 +8,10 @@ import java.time.Duration;
 
 @ConfigurationProperties(prefix = "vis")
 public record VisProperties(URI endpoint,
-                            @DefaultValue("5s") Duration connectTimeout,
-                            @DefaultValue("30s") Duration readTimeout,
-                            @DefaultValue("") String appId,
-                            @DefaultValue("51336") int liveOptions) {
+                            Duration connectTimeout,
+                            Duration readTimeout,
+                            String appId,
+                            int liveOptions) {
     public VisProperties {
         if (endpoint == null
                 || !"https".equalsIgnoreCase(endpoint.getScheme())

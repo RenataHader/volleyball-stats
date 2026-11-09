@@ -17,9 +17,12 @@ public class TournamentMapper {
 
     public void updateFromVis(Tournament t, VisTournamentDto dto) {
         validate(dto);
-        if (!t.getFivbId().equals(dto.no())) throw new VisApiException("Tournament external ID mismatch");
+        if (!t.getFivbId().equals(dto.no()))
+            throw new VisApiException("Tournament external ID mismatch");
+
         var start = dto.startDate() != null ? dto.startDate() : t.getStartDate();
         var end   = dto.endDate()   != null ? dto.endDate()   : t.getEndDate();
+
         validateDates(start, end);
         t.update(hasText(dto.name()) ? dto.name().strip() : t.getName(),
                 hasText(dto.season()) ? dto.season().strip() : t.getSeason(),

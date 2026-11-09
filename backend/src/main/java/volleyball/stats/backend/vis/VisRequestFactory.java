@@ -39,7 +39,6 @@ public class VisRequestFactory {
                 Map.of("Fields", TOURNAMENT_FIELDS),
                 Map.of("Seasons", season.strip())
         );
-
     }
 
     public String matchList(int tournamentId){
@@ -74,20 +73,14 @@ public class VisRequestFactory {
                 xml.writeAttribute("Type", type.visName);
 
                 for (var attribute : attributes.entrySet()) {
-                    xml.writeAttribute(
-                            attribute.getKey(),
-                            attribute.getValue()
-                    );
+                    xml.writeAttribute(attribute.getKey(), attribute.getValue());
                 }
 
                 if (!filters.isEmpty()) {
                     xml.writeEmptyElement("Filter");
 
                     for (var filter : filters.entrySet()) {
-                        xml.writeAttribute(
-                                filter.getKey(),
-                                filter.getValue()
-                        );
+                        xml.writeAttribute(filter.getKey(), filter.getValue());
                     }
                 }
                 xml.writeEndElement();

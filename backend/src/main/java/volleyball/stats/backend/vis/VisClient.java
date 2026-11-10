@@ -44,18 +44,13 @@ public class VisClient {
 
         var item = requireSingleResponse(response == null ? null : response.responses());
 
-        var live = item.volleyLive();
+        requireNoError(item.error(), item.errors());
 
-        if (live == null || live.match() == null) {
-            throw new VisApiException("VIS response does not contain match details");
+        if (item.volleyLive() == null) {
+            throw new VisApiException("VIS response does not contain live data");
         }
 
-        if (!Integer.valueOf(matchNo).equals(live.match().no())) {
-            throw new VisApiException("VIS returned a different match than requested");
-        }
-
-        return live;
-
+        return item.volleyLive();
     }
 
     private <T> List<T> fetchList(
@@ -66,10 +61,7 @@ public class VisClient {
 
         var response = requireSingleResponse(envelope == null ? null : envelope.responses());
 
-        if (response.error() != null
-                || (response.errors() != null && !response.errors().isEmpty())) {
-            throw new VisApiException("VIS rejected the request");
-        }
+        requireNoError(response.error(), response.errors());
 
         List<T> items = response.data();
 
@@ -85,12 +77,21 @@ public class VisClient {
             throw new VisApiException("VIS list size differs from nbItems");
         }
 
-        if (response.totalNbItems() != null
-                && response.totalNbItems() != items.size()) {
+        if (response.totalNbItems() != null && response.totalNbItems() != items.size()) {
             throw new VisApiException("VIS returned an incomplete list");
         }
 
         return items;
+    }
+
+    private void requireNoError(VisResponse.VisError error, List<VisResponse.VisError> errors) {
+        var first = error != null
+                ? error
+                : (errors == null || errors.isEmpty() ? null : errors.getFirst());
+
+        if (first != null) {
+            throw new VisApiException("VIS rejected the request: " + first.code() + " " + first.message());
+        }
     }
 
     private <T> T requireSingleResponse(List<T> responses) {

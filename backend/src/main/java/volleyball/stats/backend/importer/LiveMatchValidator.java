@@ -14,12 +14,20 @@ public class LiveMatchValidator {
 
     private final ImportPolicy policy;
 
-    public void validate(VisLiveDto live) {
+    public void validate(VisLiveDto live, int expectedMatchNo, int expectedTournamentNo) {
         require(
                 live != null
                         && live.match() != null
                         && live.tournament() != null,
                 "Missing match or tournament"
+        );
+
+        require(Integer.valueOf(expectedMatchNo).equals(live.match().no()),
+                "VIS returned a different match than requested"
+        );
+
+        require(Integer.valueOf(expectedTournamentNo).equals(live.tournament().no()),
+                "Match belongs to a different tournament"
         );
 
         validateTournament(live);

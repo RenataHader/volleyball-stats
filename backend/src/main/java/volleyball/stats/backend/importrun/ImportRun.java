@@ -28,14 +28,16 @@ public class ImportRun {
         r.status = ImportStatus.RUNNING;
         return r;
     }
-    public void success(int created, int updated, String note) {
+
+    public void success(int created, int updated) {
         status = ImportStatus.SUCCESS;
         endTime = OffsetDateTime.now();
         recordsCreated = created;
         recordsUpdated = updated;
         recordsFailed = 0;
-        errorMessage = note;
+        errorMessage = null;
     }
+
     public void fail(int created, int updated, int failed, String message) {
         status = ImportStatus.FAILED;
         endTime = OffsetDateTime.now();

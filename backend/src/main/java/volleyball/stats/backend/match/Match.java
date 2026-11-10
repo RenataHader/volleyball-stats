@@ -12,6 +12,7 @@ public class Match {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    public static final String STATUS_FINISHED = "FINISHED";
     private Long tournamentId;
     private Long tournamentTeam1Id;
     private Long tournamentTeam2Id;

@@ -2,15 +2,12 @@ package volleyball.stats.backend.tournamentroster;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.Optional;
+import java.util.Collection;
+import java.util.List;
 
-public interface TournamentRosterRepository
-        extends JpaRepository<TournamentRoster, Long> {
+public interface TournamentRosterRepository extends JpaRepository<TournamentRoster, Long> {
 
-    Optional<TournamentRoster> findByFivbId(Integer fivbId);
+    List<TournamentRoster> findAllByFivbIdIn(Collection<Integer> fivbIds);
 
-    Optional<TournamentRoster> findByTournamentTeamIdAndPlayerId(
-            Long tournamentTeamId,
-            Long playerId
-    );
+    List<TournamentRoster> findAllByTournamentTeamId(Long tournamentTeamId);
 }

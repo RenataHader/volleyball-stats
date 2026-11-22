@@ -15,7 +15,6 @@ CREATE TABLE team (
     name TEXT NOT NULL CHECK (btrim(name) <> ''),
     gender VARCHAR(20) NOT NULL CHECK (gender IN ('MEN', 'WOMEN', 'MEN_AND_WOMEN', 'MIXED')),
     country_code VARCHAR(3) NOT NULL,
-    confederation TEXT,
     CONSTRAINT uq_team_country_gender UNIQUE (country_code, gender)
 );
 
@@ -25,8 +24,7 @@ CREATE TABLE player (
     name TEXT,
     surname TEXT,
     birth_date DATE,
-    gender VARCHAR(20) CHECK (gender IN ('MEN', 'WOMEN')),
-    nationality VARCHAR(3)
+    gender VARCHAR(20) CHECK (gender IN ('MEN', 'WOMEN'))
 );
 
 CREATE TABLE tournament_team (

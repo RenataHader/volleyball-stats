@@ -6,6 +6,5 @@ public record PlayerResponse(Long id,
                              String name,
                              String surname,
                              LocalDate birthDate,
-                             PlayerGender gender,
-                             String nationality) {
+                             PlayerGender gender) {
 }

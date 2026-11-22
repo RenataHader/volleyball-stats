@@ -18,8 +18,6 @@ public class Player {
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private PlayerGender gender;
-    @Column(length = 3)
-    private String nationality;
     @Column(name = "fivb_id", nullable = false, unique = true)
     private Integer fivbId;
 
@@ -27,7 +25,6 @@ public class Player {
                  String surname,
                  LocalDate birthDate,
                   PlayerGender gender,
-                 String nationality,
                   Integer fivbId){
         if (fivbId == null || fivbId <= 0) {
             throw new IllegalArgumentException("fivbId must be positive");
@@ -36,7 +33,6 @@ public class Player {
         this.surname = surname;
         this.birthDate = birthDate;
         this.gender = gender;
-        this.nationality = nationality;
         this.fivbId = fivbId;
     }
 

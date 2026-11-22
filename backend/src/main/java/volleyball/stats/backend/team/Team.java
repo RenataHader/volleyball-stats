@@ -17,19 +17,16 @@ public class Team {
     @Column(length = 20)
     private TeamGender gender;
     private String countryCode;
-    private String confederation;
 
     public Team(String name,
                 TeamGender gender,
-                String countryCode,
-                String confederation) {
+                String countryCode) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("name must not be blank");
         }
         this.name = name;
         this.gender = gender;
         this.countryCode = countryCode;
-        this.confederation = confederation;
     }
 
     protected Team(){}

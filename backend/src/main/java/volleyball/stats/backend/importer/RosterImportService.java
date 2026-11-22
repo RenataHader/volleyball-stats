@@ -55,7 +55,6 @@ public class RosterImportService {
                         clean(details.lastNamePlayer()),
                         details.birthdate(),
                         gender,
-                        null,
                         details.noPlayer()));
                 playersCreated++;
             } else {

@@ -22,12 +22,11 @@ public record ImportProperties(
 ) {
 
     public ImportProperties {
-        newestSeason = newestSeason == null ? Year.now().getValue() : newestSeason;
 
         if (oldestSeason == null) {
             throw new IllegalArgumentException("Specify app.import.oldest-season");
         }
-        if (oldestSeason > newestSeason) {
+        if (newestSeason != null && oldestSeason > newestSeason) {
             throw new IllegalArgumentException("oldest-season must not be after newest-season");
         }
         if (tournamentCodePatterns == null || tournamentCodePatterns.isEmpty()) {
@@ -43,5 +42,9 @@ public record ImportProperties(
         tournamentCodePatterns.forEach(Pattern::compile);
         tournamentCodePatterns = List.copyOf(tournamentCodePatterns);
         excludedTournamentIds = excludedTournamentIds == null ? Set.of() : Set.copyOf(excludedTournamentIds);
+    }
+
+    public int effectiveNewestSeason() {
+        return newestSeason != null ? newestSeason : Year.now().getValue();
     }
 }

@@ -35,6 +35,11 @@ public class ImportRunService {
         return repo.existsByStartTimeAfter(time);
     }
 
+    public long failedRunsAfter(Long tournamentId, OffsetDateTime after) {
+        return repo.countByTournamentIdAndStatusAndStartTimeAfter(
+                tournamentId, ImportStatus.FAILED, after);
+    }
+
     @Transactional
     public void failStaleRuns() {
         repo.findByStatus(ImportStatus.RUNNING).forEach(run ->

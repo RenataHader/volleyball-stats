@@ -12,4 +12,7 @@ public interface ImportRunRepository extends JpaRepository<ImportRun, Long> {
 
     Optional<ImportRun> findFirstByTournamentIdOrderByIdDesc(Long tournamentId);
 
-    boolean existsByStartTimeAfter(OffsetDateTime time);}
+    boolean existsByStartTimeAfter(OffsetDateTime time);
+
+    long countByTournamentIdAndStatusAndStartTimeAfter(Long tournamentId, ImportStatus status, OffsetDateTime after);
+}

@@ -44,7 +44,7 @@ public class MatchPersistenceService {
     private final TeamMatchStatisticsRepository teamStatistics;
 
     @Transactional
-    public Result save(VisLiveDto live) {
+    public Result save(VisLiveDto live, boolean withStatistics) {
         var tournament = tournaments.findByFivbId(live.tournament().no())
                 .orElseThrow(() -> new VisApiException("Tournament has not been imported yet"));
 
@@ -56,11 +56,12 @@ public class MatchPersistenceService {
 
         for (var sourceTeam : live.teams()) {
             var participation = saveParticipation(tournament, teamGender, sourceTeam);
-
             participants.put(sourceTeam.no(), participation);
-            rostersByTeam.put(
-                    sourceTeam.no(),
-                    rosterImport.savePlayers(participation.getId(), playerGender, sourceTeam).rosterByPlayerNo());
+
+            if (withStatistics) {                    // składy tylko, gdy statystyki są użyteczne
+                rostersByTeam.put(sourceTeam.no(),
+                        rosterImport.savePlayers(participation.getId(), playerGender, sourceTeam).rosterByPlayerNo());
+            }
         }
 
         var sourceMatch = live.match();
@@ -73,15 +74,18 @@ public class MatchPersistenceService {
                 : matches.save(newMatch(tournament, teamA, teamB, sourceMatch));
 
         saveSets(match.getId(), live.sets());
-        savePlayerStatistics(match.getId(), live, participants, rostersByTeam);
-        saveTeamStatistics(match.getId(), sourceMatch, participants);
+
+        if (withStatistics) {
+            savePlayerStatistics(match.getId(), live, participants, rostersByTeam);
+            saveTeamStatistics(match.getId(), sourceMatch, participants);
+        }
 
         return new Result(match.getId(), existing.isEmpty());
     }
 
     private TournamentTeam saveParticipation(Tournament tournament, TeamGender gender, VisLiveDto.TeamDto source) {
         var team = teams.findByCountryCodeAndGender(source.code(), gender)
-                .orElseGet(() -> teams.save(new Team(source.name().strip(), gender, source.code(), null)));
+                .orElseGet(() -> teams.save(new Team(source.name().strip(), gender, source.code())));
 
         var participation = tournamentTeams.findByFivbId(source.no()).orElse(null);
 
@@ -236,6 +240,8 @@ public class MatchPersistenceService {
                 teamStatistics.save(incoming);
             }
         }
+
+        teamStatistics.deleteAll(existing.values());
     }
 
     public record Result(Long matchId, boolean matchCreated) {}

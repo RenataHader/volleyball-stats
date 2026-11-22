@@ -42,6 +42,8 @@ public class ImportService {
 
     private final AtomicBoolean running = new AtomicBoolean(false);
 
+    private static final int MAX_FAILED_RUNS = 3;
+
     public ImportService(
             VisClient client,
             ImportPolicy policy,
@@ -83,7 +85,9 @@ public class ImportService {
 
     private void importAll() {
         try {
-            for (int year = props.newestSeason(); year >= props.oldestSeason(); year--) {
+            int newest = props.effectiveNewestSeason();
+
+            for (int year = newest; year >= props.oldestSeason(); year--) {
                 if (Thread.currentThread().isInterrupted()) {
                     return;
                 }
@@ -133,15 +137,37 @@ public class ImportService {
     }
 
     private boolean isCompleted(Tournament tournament) {
-        if (tournament.getStatus() != TournamentStatus.FINISHED) {
+        var status = tournament.getStatus();
+
+        if (status != TournamentStatus.FINISHED && status != TournamentStatus.CANCELED) {
             return false;
         }
 
-        return runs.latest(tournament.getId())
-                .filter(run -> run.getStatus() == ImportStatus.SUCCESS)
-                .filter(run -> tournament.getEndDate() == null
-                        || run.getStartTime().toInstant().isAfter(correctionDeadline(tournament)))
-                .isPresent();
+        var latest = runs.latest(tournament.getId());
+        if (latest.isEmpty()) {
+            return false;
+        }
+
+        if(status == TournamentStatus.CANCELED){
+            return latest.get().getStatus() == ImportStatus.SUCCESS;
+        }
+
+        var deadline = tournament.getEndDate() == null ? null : correctionDeadline(tournament);
+
+        if (deadline != null && !latest.get().getStartTime().toInstant().isAfter(deadline)) {
+            return false;
+        }
+
+        if (latest.get().getStatus() == ImportStatus.SUCCESS) {
+            return true;
+        }
+
+        // ostatni przebieg FAILED: poddaj się po MAX_FAILED_RUNS nieudanych próbach
+        var since = deadline == null
+                ? OffsetDateTime.ofInstant(Instant.EPOCH, ZoneOffset.UTC)
+                : OffsetDateTime.ofInstant(deadline, ZoneOffset.UTC);
+
+        return runs.failedRunsAfter(tournament.getId(), since) >= MAX_FAILED_RUNS;
     }
 
     private Instant correctionDeadline(Tournament tournament) {
@@ -198,8 +224,9 @@ public class ImportService {
                         "Incomplete tournament: failed matches=" + counters.failed);
             }
 
-            log.info("Tournament {} processed: created={}, updated={}, skipped={}, failed={}",
-                    tournamentNo, counters.created, counters.updated, counters.skipped, counters.failed);
+            log.info("Tournament {} processed: created={}, updated={}, skipped={}, failed={}, withoutStatistics={}, inconsistent={}",
+                    tournamentNo, counters.created, counters.updated, counters.skipped, counters.failed,
+                    counters.withoutStatistics, counters.inconsistent);
         } catch (RuntimeException exception) {
             log.error("Tournament {} import failed", tournamentNo, exception);
             runs.fail(run, counters.created, counters.updated, counters.failed, exception.getMessage());
@@ -212,9 +239,23 @@ public class ImportService {
         try {
             var live = client.getLive(matchNo);
 
-            validator.validate(live, matchNo, tournamentNo);
+            validator.validate(live, matchNo, tournamentNo);            // krytyczna: błąd = odrzucenie meczu
 
-            if (matchPersistence.save(live).matchCreated()) {
+            var structural = validator.structuralStatisticsProblem(live);
+
+            if (structural.isPresent()) {
+                counters.withoutStatistics++;
+                log.warn("Tournament {} match {} saved WITHOUT statistics: {}",
+                        tournamentNo, matchNo, structural.get());
+            } else {
+                validator.totalsProblem(live).ifPresent(problem -> {
+                    counters.inconsistent++;
+                    log.warn("Tournament {} match {} statistics differ from set scores: {}",
+                            tournamentNo, matchNo, problem);
+                });
+            }
+
+            if (matchPersistence.save(live, structural.isEmpty()).matchCreated()) {
                 counters.created++;
             } else {
                 counters.updated++;
@@ -258,5 +299,7 @@ public class ImportService {
         int updated;
         int skipped;
         int failed;
+        int withoutStatistics;
+        int inconsistent;
     }
 }

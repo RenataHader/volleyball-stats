@@ -15,14 +15,12 @@ public class VisConfiguration {
 
         factory.setConnectTimeout(properties.connectTimeout());
         factory.setReadTimeout(properties.readTimeout());
-        builder.baseUrl(properties.endpoint().toString())
-                .requestFactory(factory)
-                .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE);
 
-        // Public requests do not require user credentials. The app ID is separate.
-        if (properties.appId() != null && !properties.appId().isBlank()) {
-            builder.defaultHeader("X-FIVB-App-ID", properties.appId().strip());
-        }
-        return builder.build();
+        return builder
+                .baseUrl(properties.endpoint().toString())
+                .requestFactory(factory)
+                .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
+                .defaultHeader("User-Agent", "volleyball-stats")
+                .build();
     }
 }

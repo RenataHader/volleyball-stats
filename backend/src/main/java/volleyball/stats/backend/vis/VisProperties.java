@@ -10,7 +10,6 @@ import java.time.Duration;
 public record VisProperties(URI endpoint,
                             Duration connectTimeout,
                             Duration readTimeout,
-                            String appId,
                             int liveOptions) {
     public VisProperties {
         if (endpoint == null
@@ -20,8 +19,6 @@ public record VisProperties(URI endpoint,
         }
         validateTimeout(connectTimeout, "vis.connect-timeout");
         validateTimeout(readTimeout, "vis.read-timeout");
-
-        appId = appId == null ? "" : appId.strip();
 
         if (liveOptions <= 0)
             throw new IllegalArgumentException("vis.live-options must be positive");

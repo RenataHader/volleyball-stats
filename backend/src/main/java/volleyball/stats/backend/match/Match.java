@@ -12,7 +12,6 @@ public class Match {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    public static final String STATUS_FINISHED = "FINISHED";
     private Long tournamentId;
     private Long tournamentTeam1Id;
     private Long tournamentTeam2Id;
@@ -21,7 +20,9 @@ public class Match {
     private String venue;
     private Integer tournamentTeam1Sets;
     private Integer tournamentTeam2Sets;
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private MatchStatus status;
     @Column(name = "fivb_id", nullable = false, unique = true)
     private Integer fivbId;
 
@@ -34,7 +35,7 @@ public class Match {
                  String venue,
                  Integer tournamentTeam1Sets,
                  Integer tournamentTeam2Sets,
-                 String status,
+                 MatchStatus status,
                  Integer fivbId){
         if (fivbId == null || fivbId <= 0) {
             throw new IllegalArgumentException("fivbId must be positive");
@@ -60,7 +61,7 @@ public class Match {
             String venue,
             Integer setsA,
             Integer setsB,
-            String status
+            MatchStatus status
     ) {
         if (setsA != null && setsA < 0
                 || setsB != null && setsB < 0) {
@@ -89,8 +90,8 @@ public class Match {
             this.tournamentTeam2Sets = setsB;
         }
 
-        if (status != null && !status.isBlank()) {
-            this.status = status.strip();
+        if (status != null) {
+            this.status = status;
         }
     }
 }

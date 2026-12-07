@@ -7,7 +7,7 @@ public record MatchDetailResponse(
         Long id,
         Long tournamentId,
         OffsetDateTime matchDate,
-        String status,
+        MatchStatus status,
         String city,
         String venue,
         Side team1,

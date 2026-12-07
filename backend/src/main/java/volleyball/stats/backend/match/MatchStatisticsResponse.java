@@ -1,11 +1,12 @@
 package volleyball.stats.backend.match;
 
-import volleyball.stats.backend.teammatchstatistics.TeamMatchStatisticsResponse;
+import volleyball.stats.backend.statistics.PlayerStatLine;
+import volleyball.stats.backend.statistics.TeamStatLine;
 
 import java.util.List;
 
 public record MatchStatisticsResponse(
         MatchDetailResponse match,
-        List<TeamMatchStatisticsResponse> teams,
-        List<PlayerMatchLine> players
+        List<TeamStatLine> teams,
+        List<PlayerStatLine> players
 ) {}

@@ -1,12 +1,22 @@
 package volleyball.stats.backend.tournamentroster;
 
 public enum PlayerPosition {
-    SETTER,
-    OUTSIDE_HITTER,
-    MIDDLE_BLOCKER,
-    LIBERO,
-    OPPOSITE,
-    UNKNOWN;
+    SETTER("1"),
+    OUTSIDE_HITTER("2"),
+    MIDDLE_BLOCKER("3"),
+    LIBERO("4"),
+    OPPOSITE("6"),
+    UNKNOWN(null);
+
+    private final String visCode;
+
+    PlayerPosition(String visCode) {
+        this.visCode = visCode;
+    }
+
+    public String visCode() {
+        return visCode;
+    }
 
     public static PlayerPosition fromVisCode(String code) {
         if (code == null) {

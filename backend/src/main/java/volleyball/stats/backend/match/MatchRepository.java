@@ -20,7 +20,7 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @Query("""
         select m from Match m
         where m.tournamentId = :tournamentId
-        order by m.matchDate asc nulls last, m.id asc
+        order by m.matchDate desc nulls last, m.id desc
         """)
     List<Match> findAllForTournament(@Param("tournamentId") Long tournamentId);
 }

@@ -7,6 +7,9 @@ import volleyball.stats.backend.tournamentteam.TeamRef;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public interface TournamentRosterRepository extends JpaRepository<TournamentRoster, Long> {
 
@@ -23,4 +26,10 @@ public interface TournamentRosterRepository extends JpaRepository<TournamentRost
         where roster.id in :ids
         """)
     List<RosterPerson> findRosterPeopleByIds(@Param("ids") Collection<Long> ids);
+
+    /** To samo co {@link #findRosterPeopleByIds}, ale jako mapa po id wpisu w kadrze. */
+    default Map<Long, RosterPerson> mapRosterPeopleByIds(Collection<Long> ids) {
+        return findRosterPeopleByIds(ids).stream()
+                .collect(Collectors.toMap(RosterPerson::tournamentRosterId, Function.identity()));
+    }
 }

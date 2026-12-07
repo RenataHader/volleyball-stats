@@ -6,18 +6,13 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import volleyball.stats.backend.playermatchstatistics.PlayerMatchStatistics;
 import volleyball.stats.backend.playermatchstatistics.PlayerMatchStatisticsRepository;
-import volleyball.stats.backend.playermatchstatistics.PlayerMatchStatisticsResponse;
-import volleyball.stats.backend.teammatchstatistics.TeamMatchStatistics;
+import volleyball.stats.backend.statistics.PlayerStatLine;
+import volleyball.stats.backend.statistics.TeamStatLine;
 import volleyball.stats.backend.teammatchstatistics.TeamMatchStatisticsRepository;
-import volleyball.stats.backend.teammatchstatistics.TeamMatchStatisticsResponse;
-import volleyball.stats.backend.tournamentroster.PlayerPosition;
-import volleyball.stats.backend.tournamentroster.RosterPerson;
 import volleyball.stats.backend.tournamentroster.TournamentRosterRepository;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
 @Service
@@ -32,55 +27,30 @@ public class MatchStatisticsService {
         var match = matchService.getMatchById(matchId);
 
         var teams = teamStatisticsRepository.findAllByMatchId(matchId).stream()
-                .sorted(Comparator.comparing(TeamMatchStatistics::getTournamentTeamId))
-                .map(MatchStatisticsService::toTeamStatistics)
+                .map(row -> TeamStatLine.of(
+                        row.getTournamentTeamId(), row.getCounters(), row.getOpponentErrorPoints()))
+                .sorted(Comparator.comparingLong(TeamStatLine::tournamentTeamId))
                 .toList();
 
         return new MatchStatisticsResponse(match, teams, getPlayerLines(matchId));
     }
 
-    private List<PlayerMatchLine> getPlayerLines(Long matchId) {
+    private List<PlayerStatLine> getPlayerLines(Long matchId) {
+        // Zwracamy również zawodników z zerowymi statystykami, aby pokazać skład meczu.
         var rows = playerStatisticsRepository.findAllByMatchId(matchId);
+
         if (rows.isEmpty()) {
             return List.of();
         }
 
-        var rosterIds = rows.stream()
-                .map(PlayerMatchStatistics::getTournamentRosterId)
-                .toList();
-
-        var people = tournamentRosterRepository.findRosterPeopleByIds(rosterIds).stream()
-                .collect(Collectors.toMap(RosterPerson::tournamentRosterId, Function.identity()));
+        var people = tournamentRosterRepository.mapRosterPeopleByIds(
+                rows.stream().map(PlayerMatchStatistics::getTournamentRosterId).toList());
 
         return rows.stream()
-                .sorted(Comparator.comparing(PlayerMatchStatistics::getTournamentTeamId)
-                        .thenComparing(PlayerMatchStatistics::getTournamentRosterId))
-                .map(row -> toPlayerLine(row, people.get(row.getTournamentRosterId())))
+                .map(row -> PlayerStatLine.of(
+                        people.get(row.getTournamentRosterId()),
+                        row.getTournamentTeamId(), row.getCounters(), row.getCaptain()))
+                .sorted(PlayerStatLine.ORDER)
                 .toList();
-    }
-
-    private static TeamMatchStatisticsResponse toTeamStatistics(TeamMatchStatistics row) {
-        return new TeamMatchStatisticsResponse(
-                row.getId(), row.getMatchId(), row.getTournamentTeamId(),
-                row.getPoints(), row.getAttackAttempts(), row.getAttackPoints(), row.getAttackErrors(),
-                row.getBlockAttempts(), row.getBlockPoints(), row.getBlockErrors(),
-                row.getServeAttempts(), row.getAces(), row.getServeErrors(),
-                row.getReceptionAttempts(), row.getReceptionExcellent(), row.getReceptionErrors(),
-                row.getDigAttempts(), row.getDigExcellent(), row.getDigErrors(),
-                row.getOpponentErrorPoints());
-    }
-
-    private static PlayerMatchLine toPlayerLine(PlayerMatchStatistics row, RosterPerson person) {
-        var statistics = new PlayerMatchStatisticsResponse(
-                row.getId(), row.getMatchId(), row.getTournamentTeamId(), row.getTournamentRosterId(),
-                row.getPoints(), row.getAttackAttempts(), row.getAttackPoints(), row.getAttackErrors(),
-                row.getBlockAttempts(), row.getBlockPoints(), row.getBlockErrors(),
-                row.getServeAttempts(), row.getAces(), row.getServeErrors(),
-                row.getReceptionAttempts(), row.getReceptionExcellent(), row.getReceptionErrors(),
-                row.getDigAttempts(), row.getDigExcellent(), row.getDigErrors());
-
-        return new PlayerMatchLine(
-                person.playerId(), person.name(), person.surname(), person.shirtNumber(),
-                PlayerPosition.fromVisCode(person.positionCode()), row.getCaptain(), statistics);
     }
 }

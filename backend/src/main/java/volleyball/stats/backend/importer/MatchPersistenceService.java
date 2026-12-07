@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import volleyball.stats.backend.match.Match;
 import volleyball.stats.backend.match.MatchRepository;
+import volleyball.stats.backend.match.MatchStatus;
 import volleyball.stats.backend.playermatchstatistics.PlayerMatchStatistics;
 import volleyball.stats.backend.playermatchstatistics.PlayerMatchStatisticsRepository;
 import volleyball.stats.backend.set.MatchSet;
@@ -26,7 +27,6 @@ import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 
@@ -42,6 +42,8 @@ public class MatchPersistenceService {
     private final MatchSetRepository sets;
     private final PlayerMatchStatisticsRepository playerStatistics;
     private final TeamMatchStatisticsRepository teamStatistics;
+    private final LiveMatchValidator validator;
+    private final SetStatisticsImporter setStatisticsImporter;
 
     @Transactional
     public Result save(VisLiveDto live, boolean withStatistics) {
@@ -54,13 +56,21 @@ public class MatchPersistenceService {
         var participants = new HashMap<Integer, TournamentTeam>();
         var rostersByTeam = new HashMap<Integer, Map<Integer, TournamentRoster>>();
 
+        boolean hasSetPlayerStatistics = live.sets().stream()
+                .anyMatch(set -> set.playerStatistics() != null
+                        && !set.playerStatistics().isEmpty());
+
+        boolean saveRosters = withStatistics
+                || (hasSetPlayerStatistics && validator.hasValidRoster(live));
+
         for (var sourceTeam : live.teams()) {
             var participation = saveParticipation(tournament, teamGender, sourceTeam);
             participants.put(sourceTeam.no(), participation);
 
-            if (withStatistics) {                    // składy tylko, gdy statystyki są użyteczne
-                rostersByTeam.put(sourceTeam.no(),
-                        rosterImport.savePlayers(participation.getId(), playerGender, sourceTeam).rosterByPlayerNo());
+            if (saveRosters) {
+                var roster = rosterImport.savePlayers(
+                        participation.getId(), playerGender, sourceTeam);
+                rostersByTeam.put(sourceTeam.no(), roster.rosterByPlayerNo());
             }
         }
 
@@ -73,7 +83,7 @@ public class MatchPersistenceService {
                 ? updateMatch(existing.get(), tournament, teamA, teamB, sourceMatch)
                 : matches.save(newMatch(tournament, teamA, teamB, sourceMatch));
 
-        saveSets(match.getId(), live.sets());
+        saveSets(match.getId(), live.sets(), participants, rostersByTeam);
 
         if (withStatistics) {
             savePlayerStatistics(match.getId(), live, participants, rostersByTeam);
@@ -114,7 +124,7 @@ public class MatchPersistenceService {
                 details.hall(),
                 source.matchPointsA(),
                 source.matchPointsB(),
-                Match.STATUS_FINISHED,
+                MatchStatus.FINISHED,
                 source.no());
     }
 
@@ -134,7 +144,7 @@ public class MatchPersistenceService {
                 details.hall(),
                 source.matchPointsA(),
                 source.matchPointsB(),
-                Match.STATUS_FINISHED);
+                MatchStatus.FINISHED);
 
         return match;
     }
@@ -151,21 +161,24 @@ public class MatchPersistenceService {
         return date;
     }
 
-    private void saveSets(Long matchId, List<VisLiveDto.SetDto> source) {
-        var existing = sets.findAllByMatchId(matchId).stream()
-                .collect(Collectors.toMap(MatchSet::getSetNumber, Function.identity()));
+    private void saveSets(
+            Long matchId,
+            List<VisLiveDto.SetDto> source,
+            Map<Integer, TournamentTeam> participants,
+            Map<Integer, Map<Integer, TournamentRoster>> rostersByTeam
+    ) {
+        var upserter = new Upserter<>(sets, sets.findAllByMatchId(matchId), MatchSet::getSetNumber);
 
         for (var sourceSet : source) {
-            var current = existing.remove(sourceSet.no());
+            var set = upserter.upsert(
+                    sourceSet.no(),
+                    () -> new MatchSet(matchId, sourceSet.no(), sourceSet.pointsTeamA(), sourceSet.pointsTeamB()),
+                    current -> current.updatePoints(sourceSet.pointsTeamA(), sourceSet.pointsTeamB()));
 
-            if (current != null) {
-                current.updatePoints(sourceSet.pointsTeamA(), sourceSet.pointsTeamB());
-            } else {
-                sets.save(new MatchSet(matchId, sourceSet.no(), sourceSet.pointsTeamA(), sourceSet.pointsTeamB()));
-            }
+            setStatisticsImporter.save(set.getId(), sourceSet, participants, rostersByTeam);
         }
 
-        sets.deleteAll(existing.values());
+        upserter.deleteUntouched();
     }
 
     private void savePlayerStatistics(Long matchId,
@@ -178,70 +191,49 @@ public class MatchPersistenceService {
                         VisLiveDto.PlayerDto::no,
                         player -> Boolean.TRUE.equals(player.isCaptain())));
 
-        var existing = playerStatistics.findAllByMatchId(matchId).stream()
-                .collect(Collectors.toMap(PlayerMatchStatistics::getTournamentRosterId, Function.identity()));
+        var upserter = new Upserter<>(
+                playerStatistics, playerStatistics.findAllByMatchId(matchId),
+                PlayerMatchStatistics::getTournamentRosterId);
 
         for (var source : live.match().playerStatistics()) {
-            var roster = rostersByTeam.get(source.noTeam()).get(source.noPlayer());
+            var roster = rostersByTeam.getOrDefault(source.noTeam(), Map.of()).get(source.noPlayer());
 
             if (roster == null) {
                 throw new VisApiException("Statistics reference an unknown registration");
             }
 
-            var incoming = new PlayerMatchStatistics(
-                    matchId,
-                    participants.get(source.noTeam()).getId(),
+            var teamId = participants.get(source.noTeam()).getId();
+            var counters = VisStatisticsMapper.counters(source, source.totalPoints());
+            var captain = captains.get(source.noPlayer());
+
+            upserter.upsert(
                     roster.getId(),
-                    source.totalPoints(),
-                    source.spikeTotalAttempts(), source.spikePoint(), source.spikeFault(),
-                    source.blockTotalAttempts(), source.blockPoint(), source.blockFault(),
-                    source.serveTotalAttempts(), source.servePoint(), source.serveFault(),
-                    source.receptionTotalAttempts(), source.receptionExcellent(), source.receptionFault(),
-                    source.digTotalAttempts(), source.digExcellent(), source.digFault(),
-                    captains.get(source.noPlayer()));
-
-            var current = existing.remove(roster.getId());
-
-            if (current != null) {
-                current.updateValues(incoming);
-            } else {
-                playerStatistics.save(incoming);
-            }
+                    () -> new PlayerMatchStatistics(matchId, teamId, roster.getId(), counters, captain),
+                    current -> current.update(counters, captain));
         }
 
-        playerStatistics.deleteAll(existing.values());
+        upserter.deleteUntouched();
     }
 
     private void saveTeamStatistics(Long matchId,
                                     VisLiveDto.MatchDto sourceMatch,
                                     Map<Integer, TournamentTeam> participants) {
-        var existing = teamStatistics.findAllByMatchId(matchId).stream()
-                .collect(Collectors.toMap(TeamMatchStatistics::getTournamentTeamId, Function.identity()));
+        var upserter = new Upserter<>(
+                teamStatistics, teamStatistics.findAllByMatchId(matchId),
+                TeamMatchStatistics::getTournamentTeamId);
 
         for (var source : sourceMatch.teamStatistics()) {
             var teamId = participants.get(source.noTeam()).getId();
+            var counters = VisStatisticsMapper.counters(source, source.teamTotalPoints());
+            var opponentErrors = source.opponentErrors();
 
-            var incoming = new TeamMatchStatistics(
-                    matchId,
+            upserter.upsert(
                     teamId,
-                    source.teamTotalPoints(),
-                    source.spikeTotalAttempts(), source.spikePoint(), source.spikeFault(),
-                    source.blockTotalAttempts(), source.blockPoint(), source.blockFault(),
-                    source.serveTotalAttempts(), source.servePoint(), source.serveFault(),
-                    source.receptionTotalAttempts(), source.receptionExcellent(), source.receptionFault(),
-                    source.digTotalAttempts(), source.digExcellent(), source.digFault(),
-                    source.opponentErrors());
-
-            var current = existing.remove(teamId);
-
-            if (current != null) {
-                current.updateValues(incoming);
-            } else {
-                teamStatistics.save(incoming);
-            }
+                    () -> new TeamMatchStatistics(matchId, teamId, counters, opponentErrors),
+                    current -> current.update(counters, opponentErrors));
         }
 
-        teamStatistics.deleteAll(existing.values());
+        upserter.deleteUntouched();
     }
 
     public record Result(Long matchId, boolean matchCreated) {}

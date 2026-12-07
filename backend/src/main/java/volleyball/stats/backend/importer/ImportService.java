@@ -1,7 +1,7 @@
 package volleyball.stats.backend.importer;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import volleyball.stats.backend.importrun.ImportRun;
@@ -24,10 +24,12 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class ImportService {
 
-    private static final Logger log = LoggerFactory.getLogger(ImportService.class);
+    private static final int MAX_FAILED_RUNS = 3;
 
     private final VisClient client;
     private final ImportPolicy policy;
@@ -38,35 +40,11 @@ public class ImportService {
     private final MatchRepository matches;
     private final MatchPersistenceService matchPersistence;
     private final ImportRunService runs;
+    private final ImportLock lock;
+    @Qualifier("importExecutor")
     private final Executor executor;
 
     private final AtomicBoolean running = new AtomicBoolean(false);
-
-    private static final int MAX_FAILED_RUNS = 3;
-
-    public ImportService(
-            VisClient client,
-            ImportPolicy policy,
-            ImportProperties props,
-            LiveMatchValidator validator,
-            TournamentRepository tournaments,
-            TournamentMapper tournamentMapper,
-            MatchRepository matches,
-            MatchPersistenceService matchPersistence,
-            ImportRunService runs,
-            @Qualifier("importExecutor") Executor executor
-    ) {
-        this.client = client;
-        this.policy = policy;
-        this.props = props;
-        this.validator = validator;
-        this.tournaments = tournaments;
-        this.tournamentMapper = tournamentMapper;
-        this.matches = matches;
-        this.matchPersistence = matchPersistence;
-        this.runs = runs;
-        this.executor = executor;
-    }
 
     /** @return false, jeśli import już trwa */
     public boolean start() {
@@ -84,7 +62,12 @@ public class ImportService {
     }
 
     private void importAll() {
-        try {
+        try (var held = lock.tryAcquire().orElse(null)) {
+            if (held == null) {
+                log.info("Import is already running in another instance; skipping");
+                return;
+            }
+
             int newest = props.effectiveNewestSeason();
 
             for (int year = newest; year >= props.oldestSeason(); year--) {

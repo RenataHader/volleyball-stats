@@ -178,31 +178,11 @@ public class LiveMatchValidator {
 
     private void validateRosterAndStatistics(VisLiveDto live) {
         var match = live.match();
+        var rosterKeys = validateRoster(live);
         var teamIds = new HashSet<Integer>();
-        var playerIds = new HashSet<Integer>();
-        var registrationIds = new HashSet<Integer>();
-        var rosterKeys = new HashSet<String>();
 
         for (var team : live.teams()) {
             teamIds.add(team.no());
-
-            requireStats(team.players() != null && !team.players().isEmpty(), "Missing match roster");
-
-            for (var player : team.players()) {
-                requireStats(player != null && player.volleyballPlayer() != null, "Missing player details");
-
-                var details = player.volleyballPlayer();
-
-                requireStats(player.no() != null && player.no() > 0 && player.no().equals(details.noPlayer()),
-                        "Invalid or mismatched player identifiers");
-
-                requireStats(details.no() != null && details.no() > 0, "Invalid registration identifier");
-
-                requireStats(playerIds.add(player.no()) && registrationIds.add(details.no()),
-                        "Duplicate player or registration");
-
-                rosterKeys.add(key(team.no(), player.no()));
-            }
         }
 
         requireStats(match.playerStatistics() != null && match.teamStatistics() != null,
@@ -212,7 +192,6 @@ public class LiveMatchValidator {
 
         for (var statistics : match.playerStatistics()) {
             requireStats(statistics != null, "Missing player statistics record");
-
             validateCounters(statistics);
 
             String key = key(statistics.noTeam(), statistics.noPlayer());
@@ -239,18 +218,16 @@ public class LiveMatchValidator {
     }
 
     private void validateCounters(VisLiveDto.StatisticsDto statistics) {
-        Integer[] counters = {
-                statistics.totalPoints(), statistics.teamTotalPoints(), statistics.opponentErrors(),
-                statistics.spikeTotalAttempts(), statistics.spikePoint(), statistics.spikeFault(),
-                statistics.blockTotalAttempts(), statistics.blockPoint(), statistics.blockFault(),
-                statistics.serveTotalAttempts(), statistics.servePoint(), statistics.serveFault(),
-                statistics.receptionTotalAttempts(), statistics.receptionExcellent(), statistics.receptionFault(),
-                statistics.digTotalAttempts(), statistics.digExcellent(), statistics.digFault()
-        };
+        // liczniki zapisywane w bazie sprawdza StatCounters; reszta to pola używane tylko do porównań
+        boolean negative = VisStatisticsMapper.counters(statistics, statistics.totalPoints()).hasNegativeValues()
+                || isNegative(statistics.teamTotalPoints())
+                || isNegative(statistics.opponentErrors());
 
-        for (Integer value : counters) {
-            requireStats(value == null || value >= 0, "Statistics counter must not be negative");
-        }
+        requireStats(!negative, "Statistics counter must not be negative");
+    }
+
+    private static boolean isNegative(Integer value) {
+        return value != null && value < 0;
     }
 
     private String key(Integer teamId, Integer playerId) {
@@ -273,5 +250,46 @@ public class LiveMatchValidator {
         StatisticsProblem(String message) {
             super(message);
         }
+    }
+
+    public boolean hasValidRoster(VisLiveDto live) {
+        try {
+            validateRoster(live);
+            return true;
+        } catch (StatisticsProblem problem) {
+            return false;
+        }
+    }
+
+    private HashSet<String> validateRoster(VisLiveDto live) {
+        var playerIds = new HashSet<Integer>();
+        var registrationIds = new HashSet<Integer>();
+        var rosterKeys = new HashSet<String>();
+
+        for (var team : live.teams()) {
+            requireStats(team.players() != null && !team.players().isEmpty(),
+                    "Missing match roster");
+
+            for (var player : team.players()) {
+                requireStats(player != null && player.volleyballPlayer() != null,
+                        "Missing player details");
+
+                var details = player.volleyballPlayer();
+
+                requireStats(player.no() != null && player.no() > 0
+                                && player.no().equals(details.noPlayer()),
+                        "Invalid or mismatched player identifiers");
+
+                requireStats(details.no() != null && details.no() > 0,
+                        "Invalid registration identifier");
+
+                requireStats(playerIds.add(player.no()) && registrationIds.add(details.no()),
+                        "Duplicate player or registration");
+
+                rosterKeys.add(key(team.no(), player.no()));
+            }
+        }
+
+        return rosterKeys;
     }
 }

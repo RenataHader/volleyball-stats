@@ -19,6 +19,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RosterImportService {
 
+    /** API FIVB zwraca wzrost pomnożony przez 10 000 względem centymetrów. */
+    private static final int VIS_HEIGHT_UNITS_PER_CM = 10_000;
+
     private final PlayerRepository players;
     private final TournamentRosterRepository rosters;
 
@@ -104,7 +107,7 @@ public class RosterImportService {
             return null;
         }
 
-        int centimetres = value / 10_000;
+        int centimetres = value / VIS_HEIGHT_UNITS_PER_CM;
 
         if (centimetres <= 0) {
             throw new VisApiException("Invalid player height");

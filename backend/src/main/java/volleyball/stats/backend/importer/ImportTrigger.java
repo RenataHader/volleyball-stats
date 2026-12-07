@@ -28,7 +28,7 @@ public class ImportTrigger {
         }
     }
 
-    @Scheduled(cron = "${app.import.cron:-}", zone = "${app.import.zone:Europe/Warsaw}")
+    @Scheduled(cron = "${app.import.cron:-}", zone = "${app.zone:Europe/Warsaw}")
     public void scheduled() {
         if (props.enabled()) {
             importService.start();

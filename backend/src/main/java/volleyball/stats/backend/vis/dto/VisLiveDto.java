@@ -94,7 +94,9 @@ public record VisLiveDto(
             Integer no,
             Integer duration,
             Integer pointsTeamA,
-            Integer pointsTeamB
+            Integer pointsTeamB,
+            List<StatisticsDto> playerStatistics,
+            List<StatisticsDto> teamStatistics
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
